@@ -1,33 +1,20 @@
-import mongoose from "mongoose";
+import { MongoClient, Db } from "mongodb";
 
 const MONGODB_URI = process.env.MONGODB_URI!;
 
-interface MongooseCache {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
+let client: MongoClient;
+let db: Db;
 
-declare global {
-  var mongooseCache: MongooseCache | undefined;
-}
-
-const cached = globalThis.mongooseCache ?? {
-  conn: null,
-  promise: null,
-};
-
-globalThis.mongooseCache = cached;
-
-export async function connectDB() {
-  if (cached.conn) {
-    return cached.conn;
+export async function connectDB(): Promise<Db> {
+  if (db) {
+    return db;
   }
 
-  if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI);
-  }
+  client = new MongoClient(MONGODB_URI);
 
-  cached.conn = await cached.promise;
+  await client.connect();
 
-  return cached.conn;
+  db = client.db("rag_agent");
+
+  return db;
 }
