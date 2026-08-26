@@ -71,5 +71,7 @@ export function proxy(request) {
 export const config = {
   matcher: [
     "/api/protected/:path*",
+    "/agents/:path*",
+    "/dashboard/:path*",
   ],
 };

@@ -166,12 +166,12 @@ export default function Navbar() {
   const initials = getInitials(fullName);
 
   const isDashboardActive =
-    pathname === "/api/auth/protected/dashboard" ||
-    pathname.startsWith("/api/auth/protected/dashboard/");
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/");
 
   const isAgentsActive =
-    pathname === "/api/auth/protected/agents" ||
-    pathname.startsWith("/api/auth/protected/agents/");
+    pathname === "/agents" ||
+    pathname.startsWith("/agents/");
 
   return (
     <header className="sticky top-0 z-40 h-14 border-b border-[#D8D5CC] bg-[#F3F0E8]">
@@ -229,7 +229,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() =>
-              navigateTo("/api/auth/protected/dashboard")
+              navigateTo("/dashboard")
             }
             className={`group relative flex h-9 items-center gap-2 border-x border-transparent px-4 text-[11px] font-medium transition ${
               isDashboardActive
@@ -264,7 +264,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() =>
-              navigateTo("/api/auth/protected/agents")
+              navigateTo("/agents")
             }
             className={`group relative flex h-9 items-center gap-2 border-x border-transparent px-4 text-[11px] font-medium transition ${
               isAgentsActive

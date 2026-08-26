@@ -1,8 +1,9 @@
 "use client";
 
+// Protected workspace route: /agents
+
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity,
   AlertCircle,
   Bot,
   Check,
@@ -11,13 +12,12 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
-  RefreshCw,
-  Search,
   Server,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 
+import DataTable from "@/components/DataTable";
+import AgentDetailsModal from "@/components/AgentDetailsModal";
 import Navbar from "@/components/Navbar";
 
 export default function AgentsPage() {
@@ -40,6 +40,7 @@ export default function AgentsPage() {
   });
 
   const [formErrors, setFormErrors] = useState({});
+  const [selectedAgent, setSelectedAgent] = useState(null);
 
   /*
    * Fetch agents
@@ -94,7 +95,11 @@ export default function AgentsPage() {
   }
 
   useEffect(() => {
-    fetchAgents();
+    const fetchTimer = window.setTimeout(() => {
+      void fetchAgents();
+    }, 0);
+
+    return () => window.clearTimeout(fetchTimer);
   }, []);
 
   /*
@@ -346,6 +351,123 @@ export default function AgentsPage() {
     }
   }
 
+  function handleAgentUpdated(updatedAgent) {
+    setAgents((currentAgents) =>
+      currentAgents.map((agent) =>
+        agent._id === updatedAgent._id ? updatedAgent : agent
+      )
+    );
+    setSelectedAgent(updatedAgent);
+  }
+
+  const agentColumns = [
+    {
+      key: "agent",
+      label: "Agent",
+      render: (agent) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[#D8D5CC] bg-[#F3F0E8]">
+            <Bot className="h-4 w-4 text-[#171717]" strokeWidth={1.6} />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold text-[#171717]">
+              {agent.name || "Unnamed Agent"}
+            </p>
+            <p className="mt-1 truncate text-[11px] text-[#6B6A64]">
+              {agent.description || "No description provided"}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (agent) => {
+        const status = getStatus(agent);
+
+        return (
+          <div className="flex items-center gap-2">
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: status.color }}
+            />
+            <span
+              className="font-mono text-[9px] uppercase tracking-[0.12em]"
+              style={{ color: status.color }}
+            >
+              {status.label}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "model",
+      label: "Model",
+      render: (agent) => (
+        <div className="flex items-center gap-2">
+          <Server className="h-3.5 w-3.5 text-[#8F8C83]" strokeWidth={1.5} />
+          <span className="font-mono text-[10px] text-[#6B6A64]">
+            {agent.model || "Not specified"}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: "created",
+      label: "Created",
+      render: (agent) => (
+        <div className="flex items-center gap-2">
+          <Clock3 className="h-3.5 w-3.5 text-[#8F8C83]" strokeWidth={1.5} />
+          <span className="font-mono text-[10px] text-[#6B6A64]">
+            {formatDate(agent.createdAt)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      label: "",
+      render: (agent) => (
+        <button
+          type="button"
+          onClick={() => setSelectedAgent(agent)}
+          aria-label="Open agent actions"
+          className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[#8F8C83] transition hover:border-[#D8D5CC] hover:bg-[#FAF9F5] hover:text-[#171717]"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      ),
+    },
+  ];
+
+  const emptyState = (
+    <div className="px-6 py-16 text-center">
+      <div className="mx-auto flex h-10 w-10 items-center justify-center border border-[#D8D5CC] bg-[#F3F0E8]">
+        <Bot className="h-4 w-4 text-[#6B6A64]" strokeWidth={1.5} />
+      </div>
+      <p className="mt-4 text-[13px] font-semibold">
+        {search ? "No matching agents" : "No agents configured"}
+      </p>
+      <p className="mx-auto mt-2 max-w-[360px] text-[11px] leading-5 text-[#6B6A64]">
+        {search
+          ? "Try a different search term."
+          : "Create your first agent to begin building your retrieval workflow."}
+      </p>
+      {!search && (
+        <button
+          type="button"
+          onClick={openAddAgent}
+          className="mt-5 inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#171717] px-3.5 text-[11px] font-semibold text-[#FAF9F5] transition hover:bg-[#E4572E]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add Agent
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <main className="min-h-screen bg-[#F3F0E8] text-[#171717]">
 
@@ -523,67 +645,6 @@ export default function AgentsPage() {
         </section>
 
         {/* =================================================
-            TOOLBAR
-        ================================================== */}
-
-        <section className="flex flex-col gap-3 border-b border-[#D8D5CC] py-4 sm:flex-row sm:items-center sm:justify-between">
-
-          <div className="relative w-full sm:max-w-[340px]">
-
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8F8C83]" />
-
-            <input
-              type="text"
-              value={search}
-              onChange={(e) =>
-                setSearch(e.target.value)
-              }
-              placeholder="Search agents..."
-              className="h-9 w-full rounded-[6px] border border-[#D8D5CC] bg-[#FAF9F5] pl-9 pr-3 text-[12px] text-[#171717] outline-none transition placeholder:text-[#9A9890] hover:border-[#A9A69D] focus:border-[#E4572E] focus:ring-2 focus:ring-[#E4572E]/10"
-            />
-
-          </div>
-
-          <div className="flex items-center gap-2">
-
-            <button
-              type="button"
-              className="flex h-9 items-center gap-2 rounded-[6px] border border-[#D8D5CC] bg-[#FAF9F5] px-3 text-[11px] font-medium text-[#171717] transition hover:border-[#A9A69D]"
-            >
-
-              <SlidersHorizontal
-                className="h-3.5 w-3.5"
-                strokeWidth={1.8}
-              />
-
-              Filter
-
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                fetchAgents(true)
-              }
-              disabled={isRefreshing}
-              className="flex h-9 items-center gap-2 rounded-[6px] border border-[#D8D5CC] bg-[#FAF9F5] px-3 text-[11px] font-medium text-[#171717] transition hover:border-[#A9A69D] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-
-              {isRefreshing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
-              )}
-
-              Refresh
-
-            </button>
-
-          </div>
-
-        </section>
-
-        {/* =================================================
             ERROR
         ================================================== */}
 
@@ -610,273 +671,21 @@ export default function AgentsPage() {
           </div>
         )}
 
-        {/* =================================================
-            TABLE
-        ================================================== */}
-
-        <section className="mt-5 overflow-hidden border border-[#D8D5CC] bg-[#FAF9F5]">
-
-          <div className="hidden grid-cols-[minmax(260px,1.6fr)_1fr_1fr_1fr_44px] border-b border-[#D8D5CC] bg-[#F3F0E8] px-5 py-3 lg:grid">
-
-            <div className="font-mono text-[9px] font-medium uppercase tracking-[0.15em] text-[#6B6A64]">
-              Agent
-            </div>
-
-            <div className="font-mono text-[9px] font-medium uppercase tracking-[0.15em] text-[#6B6A64]">
-              Status
-            </div>
-
-            <div className="font-mono text-[9px] font-medium uppercase tracking-[0.15em] text-[#6B6A64]">
-              Model
-            </div>
-
-            <div className="font-mono text-[9px] font-medium uppercase tracking-[0.15em] text-[#6B6A64]">
-              Created
-            </div>
-
-            <div />
-
-          </div>
-
-          {/* Loading */}
-
-          {isLoading && (
-            <div className="divide-y divide-[#D8D5CC]">
-
-              {[1, 2, 3, 4].map(
-                (item) => (
-                  <div
-                    key={item}
-                    className="grid animate-pulse gap-4 px-5 py-5 lg:grid-cols-[minmax(260px,1.6fr)_1fr_1fr_1fr_44px]"
-                  >
-
-                    <div className="space-y-2">
-
-                      <div className="h-3 w-40 bg-[#E5E2DA]" />
-
-                      <div className="h-2.5 w-56 bg-[#EDEAE3]" />
-
-                    </div>
-
-                    <div className="h-3 w-16 bg-[#E5E2DA]" />
-
-                    <div className="h-3 w-24 bg-[#E5E2DA]" />
-
-                    <div className="h-3 w-20 bg-[#E5E2DA]" />
-
-                    <div className="h-4 w-4 bg-[#E5E2DA]" />
-
-                  </div>
-                )
-              )}
-
-            </div>
-          )}
-
-          {/* Empty */}
-
-          {!isLoading &&
-            !error &&
-            filteredAgents.length === 0 && (
-              <div className="px-6 py-16 text-center">
-
-                <div className="mx-auto flex h-10 w-10 items-center justify-center border border-[#D8D5CC] bg-[#F3F0E8]">
-
-                  <Bot
-                    className="h-4 w-4 text-[#6B6A64]"
-                    strokeWidth={1.5}
-                  />
-
-                </div>
-
-                <p className="mt-4 text-[13px] font-semibold">
-
-                  {search
-                    ? "No matching agents"
-                    : "No agents configured"}
-
-                </p>
-
-                <p className="mx-auto mt-2 max-w-[360px] text-[11px] leading-5 text-[#6B6A64]">
-
-                  {search
-                    ? "Try a different search term."
-                    : "Create your first agent to begin building your retrieval workflow."}
-
-                </p>
-
-                {!search && (
-                  <button
-                    type="button"
-                    onClick={openAddAgent}
-                    className="mt-5 inline-flex h-9 items-center gap-2 rounded-[6px] bg-[#171717] px-3.5 text-[11px] font-semibold text-[#FAF9F5] transition hover:bg-[#E4572E]"
-                  >
-
-                    <Plus className="h-3.5 w-3.5" />
-
-                    Add Agent
-
-                  </button>
-                )}
-
-              </div>
-            )}
-
-          {/* Agents */}
-
-          {!isLoading &&
-            filteredAgents.length > 0 && (
-              <div className="divide-y divide-[#D8D5CC]">
-
-                {filteredAgents.map(
-                  (agent, index) => {
-                    const status =
-                      getStatus(agent);
-
-                    return (
-                      <div
-                        key={
-                          agent._id ||
-                          agent.id ||
-                          index
-                        }
-                        className="group relative grid gap-4 px-5 py-5 transition hover:bg-[#F3F0E8] lg:grid-cols-[minmax(260px,1.6fr)_1fr_1fr_1fr_44px] lg:items-center"
-                      >
-
-                        <div className="absolute left-0 top-0 h-full w-[2px] origin-top scale-y-0 bg-[#E4572E] transition-transform duration-200 group-hover:scale-y-100" />
-
-                        {/* Agent */}
-
-                        <div className="flex min-w-0 items-center gap-3">
-
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[#D8D5CC] bg-[#F3F0E8]">
-
-                            <Bot
-                              className="h-4 w-4 text-[#171717]"
-                              strokeWidth={1.6}
-                            />
-
-                          </div>
-
-                          <div className="min-w-0">
-
-                            <p className="truncate text-[13px] font-semibold text-[#171717]">
-                              {agent.name ||
-                                "Unnamed Agent"}
-                            </p>
-
-                            <p className="mt-1 truncate text-[11px] text-[#6B6A64]">
-                              {agent.description ||
-                                "No description provided"}
-                            </p>
-
-                          </div>
-
-                        </div>
-
-                        {/* Status */}
-
-                        <div className="flex items-center gap-2">
-
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{
-                              backgroundColor:
-                                status.color,
-                            }}
-                          />
-
-                          <span
-                            className="font-mono text-[9px] uppercase tracking-[0.12em]"
-                            style={{
-                              color:
-                                status.color,
-                            }}
-                          >
-                            {status.label}
-                          </span>
-
-                        </div>
-
-                        {/* Model */}
-
-                        <div className="flex items-center gap-2">
-
-                          <Server
-                            className="h-3.5 w-3.5 text-[#8F8C83]"
-                            strokeWidth={1.5}
-                          />
-
-                          <span className="font-mono text-[10px] text-[#6B6A64]">
-                            {agent.model ||
-                              "Not specified"}
-                          </span>
-
-                        </div>
-
-                        {/* Created */}
-
-                        <div className="flex items-center gap-2">
-
-                          <Clock3
-                            className="h-3.5 w-3.5 text-[#8F8C83]"
-                            strokeWidth={1.5}
-                          />
-
-                          <span className="font-mono text-[10px] text-[#6B6A64]">
-                            {formatDate(
-                              agent.createdAt
-                            )}
-                          </span>
-
-                        </div>
-
-                        {/* Actions */}
-
-                        <button
-                          type="button"
-                          className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[#8F8C83] transition hover:border-[#D8D5CC] hover:bg-[#FAF9F5] hover:text-[#171717]"
-                        >
-
-                          <MoreHorizontal className="h-4 w-4" />
-
-                        </button>
-
-                      </div>
-                    );
-                  }
-                )}
-
-              </div>
-            )}
-
-        </section>
-
-        {/* =================================================
-            FOOTER
-        ================================================== */}
-
-        <div className="flex items-center justify-between border-b border-[#D8D5CC] py-3">
-
-          <div className="flex items-center gap-2">
-
-            <Activity
-              className="h-3 w-3 text-[#477A5A]"
-              strokeWidth={1.8}
-            />
-
-            <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#6B6A64]">
-              Agent registry operational
-            </span>
-
-          </div>
-
-          <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#96938A]">
-            {filteredAgents.length} /{" "}
-            {agents.length} records
-          </span>
-
-        </div>
+        <DataTable
+          columns={agentColumns}
+          data={filteredAgents}
+          getRowId={(agent, index) => agent._id || agent.id || index}
+          gridClassName="lg:grid-cols-[minmax(260px,1.6fr)_1fr_1fr_1fr_44px]"
+          isLoading={isLoading}
+          error={error}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search agents..."
+          onRefresh={() => fetchAgents(true)}
+          isRefreshing={isRefreshing}
+          emptyState={emptyState}
+          totalRecords={agents.length}
+        />
 
       </div>
 
@@ -1200,6 +1009,14 @@ export default function AgentsPage() {
           </aside>
 
         </>
+      )}
+
+      {selectedAgent && (
+        <AgentDetailsModal
+          agent={selectedAgent}
+          onClose={() => setSelectedAgent(null)}
+          onAgentUpdated={handleAgentUpdated}
+        />
       )}
 
     </main>
